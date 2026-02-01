@@ -11,6 +11,8 @@ const tinytown = TILEMAP["tiny_town"];
  */
 export default function generateForest(regionOrBox) {
   const boundingBox = regionOrBox && regionOrBox.boundingBox ? regionOrBox.boundingBox : regionOrBox;
+  const geometry = regionOrBox?.geometry;
+
   model.clearSetTiles();
 
   // make a void border around the bounding box
@@ -38,6 +40,18 @@ export default function generateForest(regionOrBox) {
   for(let row of forest){
     row.pop();      // removes right border
     row.shift();    // removes left border
+  }
+
+  // Stage 4A: optional geometry mask clipping (no-op unless mask exists)
+  if (geometry?.local?.mask) {
+    const mask = geometry.local.mask;
+    for (let y = 0; y < boundingBox.height; y++) {
+      for (let x = 0; x < boundingBox.width; x++) {
+        if (!mask[y]?.[x]) {
+          forest[y][x] = 0;
+        }
+      }
+    }
   }
 
   return forest;

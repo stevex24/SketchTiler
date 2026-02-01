@@ -11,6 +11,8 @@ const tinytown = TILEMAP["tiny_town"];
  */
 export default function generateFence(regionOrBox) {
   const boundingBox = regionOrBox && regionOrBox.boundingBox ? regionOrBox.boundingBox : regionOrBox;
+  const geometry = regionOrBox?.geometry;
+
   model.clearSetTiles();
 
   const { width, height } = boundingBox;
@@ -25,6 +27,30 @@ export default function generateFence(regionOrBox) {
   if (!fence){ 
     console.error("Contradiction created");
     return false;
+  }
+
+  // Stage 4A: optional geometry mask clipping (no-op unless mask exists)
+  if (geometry?.local?.mask) {
+    const mask = geometry.local.mask;
+    for (let y = 0; y < boundingBox.height; y++) {
+      for (let x = 0; x < boundingBox.width; x++) {
+        if (!mask[y]?.[x]) {
+          fence[y][x] = 0;
+        }
+      }
+    }
+  }
+
+  // Stage 4A: optional geometry mask clipping (no-op unless mask exists)
+  if (geometry?.local?.mask) {
+    const mask = geometry.local.mask;
+    for (let y = 0; y < boundingBox.height; y++) {
+      for (let x = 0; x < boundingBox.width; x++) {
+        if (!mask[y]?.[x]) {
+          fence[y][x] = 0;
+        }
+      }
+    }
   }
 
   return fence;

@@ -15,6 +15,8 @@ const tinytown = TILEMAP["tiny_town"];
 export default function generateHouse(regionOrBox) {
   const boundingBox = regionOrBox && regionOrBox.boundingBox ? regionOrBox.boundingBox : regionOrBox;
   const { width, height } = boundingBox;
+  const geometry = regionOrBox?.geometry;
+
 
   model.clearSetTiles();
   model.setTile(0, 0, tinytown.HOUSE_TOP_LEFT_TILES);
@@ -28,6 +30,18 @@ export default function generateHouse(regionOrBox) {
     console.error("Contradiction created");
     return false;
   }
+    // Stage 4A: optional geometry mask clipping (no-op unless mask exists)
+  if (geometry?.local?.mask) {
+    const mask = geometry.local.mask;
+    for (let y = 0; y < boundingBox.height; y++) {
+      for (let x = 0; x < boundingBox.width; x++) {
+        if (!mask[y]?.[x]) {
+          house[y][x] = 0;
+        }
+      }
+    }
+  }
+
   return house;
 }
 
