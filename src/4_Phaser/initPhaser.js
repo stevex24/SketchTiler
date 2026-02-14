@@ -2,7 +2,7 @@ import Phaser from "../../lib/phaserModule.js";
 import TILEMAP from "./3_Utils/tilemap.js";
 import Autotiler from "./1_App/Autotiler.js";
 
-//import Sketch from "./2_Demos/Sketch.js";
+import Sketch from "./2_Demos/Sketch.js";
 //import WFC from "./2_Demos/WFC.js";
 
 // import HouseDataMiner from "../5_Utility/HouseDataMiner.js";
@@ -27,6 +27,6 @@ export default function initPhaser() {
     //autoCenter: Phaser.Scale.CENTER_HORIZONTALLY,
     //backgroundColor: "#ebebeb",
     render: { pixelArt: true },	// scale pixel art without blurring
-    scene: [Autotiler]
+    scene: [Sketch, Autotiler]
   });
 }

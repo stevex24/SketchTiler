@@ -1,5 +1,5 @@
-import Phaser from "../../lib/phaserModule.js";
-import { Regions } from "../1_Sketchpad/1_Classes/regions.js";
+import Phaser from "../../../lib/phaserModule.js";
+import { Regions } from "../../1_Sketchpad/1_Classes/regions.js";
 
 export default class Sketch extends Phaser.Scene {
   constructor() {
@@ -10,10 +10,10 @@ export default class Sketch extends Phaser.Scene {
 
   // TODO: replace function calls with actual generators
   generator = {
-    House: (region) => console.log("TODO: link house generator", region),
-    Path: (region) => console.log("TODO: link path generator", region),
-    Fence: (region) => console.log("TODO: link fence generator", region),
-    Forest: (region) => console.log("TODO: link forest generator", region),
+    House: (region, geom) => console.log("TODO: link house generator", region, geom),
+    Path: (region, geom) => console.log("TODO: link path generator", region, geom),
+    Fence: (region, geom) => console.log("TODO: link fence generator", region, geom),
+    Forest: (region, geom) => console.log("TODO: link forest generator", region, geom),
   };
 
   create() {
@@ -27,8 +27,8 @@ export default class Sketch extends Phaser.Scene {
 
     // receives sketches from sketch tool
     window.addEventListener("generate", (e) => {
-      this.sketch = e.detail.sketch;
       this.structures = e.detail.structures;
+      this.sketch = e.detail.sketch;              // <-- ADD THIS LINE
       this.regions = new Regions(this.sketch, this.structures, this.cellSize).get();
       this.generate(this.regions);
     });
@@ -40,21 +40,23 @@ export default class Sketch extends Phaser.Scene {
     });
 
     window.addEventListener("undoSketch", (e) => {
-      // NOTE: this will just clear the Phaser canvas. Good enough for the demo, 
-      //    but will need to find a better way in Autotiler scene
-      this.sketch = [];
-      this.structures = {};
+      this.sketch = e.detail.sketch;
+      this.structures = e.detail.structures;
       this.fillTiles_gfx.clear();
+      this.regions = new Regions(this.sketch, this.structures, this.cellSize).get();
+      this.generate(this.regions);
     });
 
     window.addEventListener("redoSketch", (e) => {
-      // NOTE: this will just clear the Phaser canvas. Good enough for the demo, 
-      //    but will need to find a better way in Autotiler scene
-      this.sketch = [];
-      this.structures = {};
+      this.sketch = e.detail.sketch;
+      this.structures = e.detail.structures;
       this.fillTiles_gfx.clear();
+      this.regions = new Regions(this.sketch, this.structures, this.cellSize).get();
+      this.generate(this.regions);
     });
   }
+
+
 
   // calls generators
   generate(regions) {
@@ -64,14 +66,15 @@ export default class Sketch extends Phaser.Scene {
       for (let region of regions[structType]) {
         // DEBUG: color generation regions (placeholder visualization -- this will
         //    eventually call structure generators instead!)
-        this.fillTiles(region, this.structures[structType]);
+        const geom = this.fillTiles(region, this.structures[structType]);
 
         // NOTE: this is where we will call generators
         // `structType` is "House" or "Path" or "Forest" or "Fence"
         // `regionType` is either "box" or trace, and the associated
         //    `region` is either a min/max pair (for box) or
         //    an array of points (for trace)
-        this.generator[structType](region);
+        console.log("GEN", structType, "region=", region, "geomLen=", geom?.length, "geomSample=", geom?.slice?.(0, 10));
+        this.generator[structType](region, geom);
       }
     }
   }
@@ -96,27 +99,42 @@ export default class Sketch extends Phaser.Scene {
   }
 
   // fill colors
-  fillTiles(data, config) {
-    const color = config.color.replace(/\#/g, "0x"); // make hex-formatted color readable for phaser
-    this.fillTiles_gfx.fillStyle(color);
-    const sz = this.cellSize;
+fillTiles(data, config) {
+  const color = config.color.replace(/\#/g, "0x"); // make hex-formatted color readable for phaser
+  this.fillTiles_gfx.fillStyle(color);
+  const sz = this.cellSize;
 
-    // data should have all coords to be filled
-    if (config.regionType === "trace") {
-      for (let i = 0; i < data.length; i++) {
-        let { x, y } = data[i];
-        this.fillTiles_gfx.fillRect(sz * x, sz * y, sz, sz);
+  // data should have all coords to be filled
+  if (config.regionType === "trace") {
+    for (let i = 0; i < data.length; i++) {
+      let { x, y } = data[i];
+      this.fillTiles_gfx.fillRect(sz * x, sz * y, sz, sz);
+    }
+    return data; // <-- CRITICAL: pass trace geometry forward
+  }
+
+  // data should have {topLeft: {x, y}, width, height}
+  if (config.regionType === "box") {
+    this.fillTiles_gfx.fillRect(
+      data.topLeft.x * sz,
+      data.topLeft.y * sz,
+      data.width  * sz,
+      data.height * sz
+    );
+
+    // <-- CRITICAL: expand box into explicit cell coords
+    const cells = [];
+    const x0 = data.topLeft.x;
+    const y0 = data.topLeft.y;
+    for (let x = x0; x < x0 + data.width; x++) {
+      for (let y = y0; y < y0 + data.height; y++) {
+        cells.push({ x, y });
       }
     }
-    // data should have {min: {x, y}, max: {x, y}}
-    if (config.regionType === "box") {
-      this.fillTiles_gfx.fillRect(
-        data.topLeft.x * sz, 
-        data.topLeft.y * sz, 
-        data.width  * sz, 
-        data.height * sz
-      );
-    }
+    return cells;
   }
+
+  return []; // fallback
+}
 
 }
