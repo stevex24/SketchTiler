@@ -83,7 +83,9 @@ export default class DisplayManager {
   
   // toggle visibiity of layout overlay
   setLayoutVisibility(visible) {
-    if (this.displays.layout.layer) {
+    
+    if (!this.displays?.layout?.layer) return;
+if (this.displays.layout.layer) {
       this.displays.layout.layer.setVisible(visible)
     }
   }

@@ -1,3 +1,5 @@
+import generateHouse from "../../3_Generators/generateHouse.js";
+import generateSmartHouse from "../../3_Generators/generateSmartHouse.js";
 import Phaser from "../../../lib/phaserModule.js";
 import { Regions } from "../../1_Sketchpad/1_Classes/regions.js";
 
@@ -9,12 +11,31 @@ export default class Sketch extends Phaser.Scene {
   cellSize = 16; // TODO: this will need correspond to cell size in tilemap/phaser
 
   // TODO: replace function calls with actual generators
+
   generator = {
-    House: (region, geom) => console.log("TODO: link house generator", region, geom),
-    Path: (region, geom) => console.log("TODO: link path generator", region, geom),
-    Fence: (region, geom) => console.log("TODO: link fence generator", region, geom),
-    Forest: (region, geom) => console.log("TODO: link forest generator", region, geom),
-  };
+  house: (region, geom) => {
+    // Build a boolean mask from geom (local coords)
+    const mask = Array.from({ length: region.height }, () =>
+      Array.from({ length: region.width }, () => false)
+    );
+
+    for (const p of geom || []) {
+      if (p.y >= 0 && p.y < region.height && p.x >= 0 && p.x < region.width) {
+        mask[p.y][p.x] = true;
+      }
+    }
+
+    // generateHouse supports mask clipping via geometry.local.mask
+    return generateHouse({
+      boundingBox: { width: region.width, height: region.height },
+      geometry: { local: { mask } },
+    });
+  },
+
+  path: (region, geom) => console.log("TODO: link path generator", region, geom),
+  fence: (region, geom) => console.log("TODO: link fence generator", region, geom),
+  forest: (region, geom) => console.log("TODO: link forest generator", region, geom),
+};
 
   create() {
     this.gridLines_gfx = this.add.graphics();
@@ -74,7 +95,15 @@ export default class Sketch extends Phaser.Scene {
         //    `region` is either a min/max pair (for box) or
         //    an array of points (for trace)
         console.log("GEN", structType, "region=", region, "geomLen=", geom?.length, "geomSample=", geom?.slice?.(0, 10));
-        this.generator[structType](region, geom);
+        const key = String(structType).toLowerCase();
+
+        const fn = this.generator[key];
+        if (!fn) {
+          console.warn("No generator for", key, "available keys:", Object.keys(this.generator));
+          continue;
+        }
+        fn(region, geom);
+
       }
     }
   }

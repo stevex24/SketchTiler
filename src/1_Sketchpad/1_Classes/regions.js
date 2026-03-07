@@ -11,7 +11,7 @@ export class Regions {
    */
   regionBlock = {
     box: (strokes) => this.getBoundingBox(strokes),
-    trace: (strokes) => this.getTrace(strokes),
+    trace: (strokes) => this.getTraceRegion(strokes),
   };
 
   /**
@@ -205,7 +205,11 @@ export class Regions {
       bottomRight: bottomRight,
       width: 1 + bottomRight.x - topLeft.x,
       height: 1 + bottomRight.y - topLeft.y
-    };
+    ,
+
+    // Stage 4A: preserve drawn footprint (world tile coords)
+    geometry: { world: { tiles } }
+};
   }
 
   /**

@@ -6,6 +6,22 @@
 
 import generateHouse from "./generateHouse.js";
 import { Regions } from "../1_Sketchpad/1_Classes/regions.js";
+function buildLocalMask(interior, bounds) {
+  // bounds should be local coords: { left, top, width, height }
+  const mask = Array.from({ length: bounds.height }, () =>
+    Array.from({ length: bounds.width }, () => false)
+  );
+
+  for (const p of interior) {
+    const x = p.x - bounds.left;
+    const y = p.y - bounds.top;
+    if (y >= 0 && y < bounds.height && x >= 0 && x < bounds.width) {
+      mask[y][x] = true;
+    }
+  }
+  return mask;
+}
+
 
 // Helper: merge two rectangular house tiles into a single L-shaped house.
 function generateLShapeHouse(rectA, rectB) {
@@ -22,7 +38,7 @@ function generateLShapeHouse(rectA, rectB) {
   const height = Math.max(rectA.top + rectA.height, rectB.top + rectB.height);
 
   const merged = Array.from({ length: height }, () =>
-    Array.from({ length: width }, () => null)
+    Array.from({ length: width }, () => 0)
   );
 
   // Copy A
@@ -84,6 +100,21 @@ export default function generateSmartHouse(region) {
     console.log("No interior → rectangular fallback");
     return generateHouse(region);
   }
+  // Mask-aware path: generate a rectangular house over the local bounding box,
+  // then clip it to the filled interior mask (supports L-shapes + donuts).
+  const mask = buildLocalMask(interior, bounds);
+
+  console.log("SMART-HOUSE mask path", {
+  bounds,
+  interiorLen: interior.length,
+  maskDims: [bounds.height, bounds.width],
+});
+
+  return generateHouse({
+    boundingBox: { width: bounds.width, height: bounds.height },
+    geometry: { local: { mask } },
+  });
+
 
   // 2. Detect concave corner (L-shape)
   const corner = regions.findConcaveCorner(interior);

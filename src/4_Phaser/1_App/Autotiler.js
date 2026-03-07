@@ -249,39 +249,40 @@ export default class Autotiler extends Phaser.Scene {
     const map = this.generateTilemapFromLayout(this.state.layout)
     return map
   }
-  
   // second, higher-fidelity pass in hierarchical approach 
   generateTilemapFromLayout(layout) {
     let tilemapImage = Array.from({ length: this.height }, () => Array(this.width).fill(-1))
     
     // loop through regions in layout
     for (let structure of layout.worldFacts) {
-      let region = structure.boundingBox
-      
-      // check if region is locked already
-      if (this.regionManager.regionOverlap(region, this.state.lockedRegions)) {
-        // console.log(structure)
-        const struct = this.regionManager.getRegionFromMap(region, this.state.lockedTiles)
-        this.regionManager.copyRegionTiles(region, struct, tilemapImage)  // get tiles and skip WFC call
+      const regionBox = structure.boundingBox; // bbox for overlap + copying
+      const region = structure;               // full object for generator (keeps geometry)
+
+      // locked check must use bbox
+      if (this.regionManager.regionOverlap(regionBox, this.state.lockedRegions)) {
+        const struct = this.regionManager.getRegionFromMap(regionBox, this.state.lockedTiles)
+        this.regionManager.copyRegionTiles(regionBox, struct, tilemapImage)
         continue
       }
-      
-      // WFC: call region-specific model
+
+      // DEBUG: verify geometry is present
+      console.log("WF", structure.type, "geom?", !!structure.geometry)
+
+      // IMPORTANT: pass the whole structure object (not just the bounding box)
       const gen = this.generators[structure.type](region)
       
       if (!gen) {
-        console.warn(`Structure generation failed: ${structure.type} at (${region.topLeft.x}, ${region.topLeft.y})`)
-        continue  // if failed, give console warning but continue on
+        console.warn(`Structure generation failed: ${structure.type} at (${regionBox.topLeft.x}, ${regionBox.topLeft.y})`)
+        continue
       }
       
       // put generated tiles in final tilemap 
-      this.regionManager.copyRegionTiles(region, gen, tilemapImage)
+      this.regionManager.copyRegionTiles(regionBox, gen, tilemapImage)
     }
     
     return tilemapImage
   }
-  
-  // generates background (ground) layer (in one pass, no hierarchical approach here)
+// generates background (ground) layer (in one pass, no hierarchical approach here)
   createGroundMap() {
     const image = this.groundModel.generate(this.width, this.height, 10, false, false)
     if (!image) throw new Error("Contradiction created")

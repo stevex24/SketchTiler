@@ -1,3 +1,4 @@
+import generateSmartHouse from "../../3_Generators/generateSmartHouse.js";
 import Phaser from "../../../lib/phaserModule.js";
 import WFCModel from "../../2_WFC/1_Model/wfcModel.js";
 import IMAGES from "../../2_WFC/2_Input/images.js";
@@ -42,7 +43,7 @@ export default class WFC extends Phaser.Scene {
    * @type {Object<string, function(Object): number[][]>}
    */
   generator = {
-    house: (region) => generateHouse({width: region.width, height: region.height}),
+    house: (region) => generateSmartHouse(region),
     path: (region) => console.log("TODO: link path generator", region),
     fence: (region) => generateFence({width: region.width, height: region.height}),
     forest: (region) => generateForest({width: region.width, height: region.height})
