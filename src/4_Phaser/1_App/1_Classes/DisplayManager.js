@@ -22,8 +22,8 @@ export default class DisplayManager {
     const display = this.displays[key]
     
     if (display) {
-      display.map.destroy()
-      display.layer.destroy()
+      if (display.map) display.map.destroy()
+      if (display.layer) display.layer.destroy()
     }
     
     const newDisplay = {
@@ -37,8 +37,22 @@ export default class DisplayManager {
     
     const tileset = newDisplay.map.addTilesetImage("tileset", tilesetName, 16, 16, 0, 0, gid)
     newDisplay.layer = newDisplay.map.createLayer(0, tileset, 0, 0, 1)
-    newDisplay.layer.alpha = opacity
-    
+
+    if (!newDisplay.layer) {
+      console.error("displayMap: createLayer failed", {
+        key,
+        tilesetName,
+        gid,
+        hasTilesArray: !!tilesArray,
+        rows: tilesArray?.length,
+        cols: tilesArray?.[0]?.length,
+        sampleRow: tilesArray?.[0]?.slice?.(0, 20)
+      })
+      this.displays[key] = newDisplay
+      return newDisplay
+    }
+
+newDisplay.layer.alpha = opacity
     this.displays[key] = newDisplay
     return newDisplay
   }

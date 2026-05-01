@@ -159,8 +159,7 @@ sketchCanvas.addEventListener("mouseup", (ev) => {
 		undoStack.pop();	// also forget this canvas state
 	} else {
 		// normalize strokes (if normalize toggle is checked)
-		normalizing = document.getElementById("normalize-toggle").checked;
-		if (normalizing) normalizeStrokes(displayList, sketchCanvas);
+		normalizeStrokes(displayList, sketchCanvas);
 
 		// clear redo history
 		redoStack = [];

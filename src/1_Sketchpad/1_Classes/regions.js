@@ -279,15 +279,41 @@ export class Regions {
  
    */
   pointsToCells(stroke) {
-    let result = [];
+  let result = [];
 
-    for (let point of stroke) {
-      result.push(this.getCell(point.x, point.y));
+  let prevCell = null;
+
+  for (let i = 0; i < stroke.length; i++) {
+    const p = stroke[i];
+    const cell = this.getCell(p.x, p.y);
+
+    if (!prevCell) {
+      prevCell = cell;
+      result.push(cell);
+      continue;
     }
 
-    result = this.removeDuplicates(result);
-    return result;
+    const dx = cell.x - prevCell.x;
+    const dy = cell.y - prevCell.y;
+
+    let snapped;
+
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      // horizontal snap
+      snapped = { x: cell.x, y: prevCell.y };
+    } else {
+      // vertical snap
+      snapped = { x: prevCell.x, y: cell.y };
+    }
+
+    if (snapped.x !== prevCell.x || snapped.y !== prevCell.y) {
+      result.push(snapped);
+      prevCell = snapped;
+    }
   }
+
+  return this.removeDuplicates(result);
+}
 
   /**
    * Converts a pixel coordinate to a grid cell.

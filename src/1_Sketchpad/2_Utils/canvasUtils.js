@@ -10,6 +10,33 @@ import { getShape } from "./shapeDetection.js";
  * @param {LineDisplayble[]} displayList - List of drawable line objects to normalize.
  * @param {HTMLCanvasElement} canvas - Canvas to clamp point coordinates to.
  */
+function axisAlignPoints(points) {
+	const simplified = ramerDouglasPeucker(points, 10);
+	if (simplified.length <= 2) return simplified;
+
+	const aligned = [simplified[0]];
+
+	for (let i = 1; i < simplified.length; i++) {
+		const prev = aligned[aligned.length - 1];
+		const curr = simplified[i];
+
+		const dx = curr.x - prev.x;
+		const dy = curr.y - prev.y;
+
+		let next;
+		if (Math.abs(dx) >= Math.abs(dy)) {
+			next = { x: curr.x, y: prev.y };
+		} else {
+			next = { x: prev.x, y: curr.y };
+		}
+
+		if (next.x !== prev.x || next.y !== prev.y) {
+			aligned.push(next);
+		}
+	}
+
+	return aligned;
+}
 export function normalizeStrokes(displayList, canvas){
 	// shape-ify each line in displayList
 	for (const displayable of displayList) {
@@ -24,13 +51,13 @@ export function normalizeStrokes(displayList, canvas){
 				if(shape){					
 					// shape is recognized, snap stroke to shape points (already normalized)
 					displayable.line.points = shape.points;
-				} else {
-					// for unrecognized shapes, de-noise stroke by running rdp, then chaikin
-					const simplified = ramerDouglasPeucker(displayable.line.points, 10); // Adjust tolerance as needed
-					const smoothed = chaikinSmooth(simplified, 4);
+								} else {
+					// For unrecognized shapes like L-shapes, simplify and force
+					// axis-aligned segments, matching geometry-demo snap behavior.
+					const aligned = axisAlignPoints(displayable.line.points);
 
 					// clamp all points to canvas bounds
-					displayable.line.points = smoothed.filter(p => inCanvasBounds(p, canvas));
+					displayable.line.points = aligned.filter(p => inCanvasBounds(p, canvas));
 				}
 			}
 		}

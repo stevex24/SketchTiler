@@ -2,7 +2,7 @@ import Phaser from "../../../lib/phaserModule.js";
 import TILEMAP from "../3_Utils/tilemap.js";
 import WFCModel from "../../2_WFC/1_Model/wfcModel.js";
 import IMAGES from "../../2_WFC/2_Input/images.js";
-import generateHouse from "../../3_Generators/generateHouse.js";
+import generateSmartHouse from "../../3_Generators/generateSmartHouse.js";
 import generateForest from "../../3_Generators/generateForest.js";
 import generateFence from "../../3_Generators/generateFence.js";
 import generatePaths from "../../3_Generators/generatePaths.js";
@@ -85,7 +85,7 @@ export default class Autotiler extends Phaser.Scene {
   // make this.generator object
   initializeGenerators() {
     this.generators = {
-      house: (region) => generateHouse(region),
+      house: (region) => generateSmartHouse(region),
       path: (region) => console.log("TODO: link path generator", region),
       fence: (region) => generateFence(region),
       forest: (region) => generateForest(region)
@@ -159,7 +159,7 @@ export default class Autotiler extends Phaser.Scene {
       this.displayManager.displayMap('locked', this.state.lockedTiles, 'tilemap', 1, 1)
       
       // display layout if it exists and toggle is checked
-      if (this.state.layout) {
+      if (this.state.layout?.layoutMap) {
         this.displayManager.displayMap('layout', this.state.layout.layoutMap, 'colorTiles', 0.25)
         const overlayToggle = document.getElementById('overlay-toggle')
         this.displayManager.setLayoutVisibility(overlayToggle.checked === "true" || false)
@@ -243,7 +243,14 @@ export default class Autotiler extends Phaser.Scene {
     
     // 2-pass hierarchical approach
     // first, generate layout using WFC layout model
-    this.state.layout = generateLayout(regions, "tiny_town", "color_blocks", 2)
+   this.state.layout = {
+  worldFacts: Object.values(regions).flat().map(r => ({
+    ...r,
+    boundingBox: r,
+    tiles: r.geometry?.world?.tiles || [],
+    type: r.type || "house"
+  }))
+}
     
     // then, fill layout regions with tiles
     const map = this.generateTilemapFromLayout(this.state.layout)
@@ -269,6 +276,15 @@ export default class Autotiler extends Phaser.Scene {
       console.log("WF", structure.type, "geom?", !!structure.geometry)
 
       // IMPORTANT: pass the whole structure object (not just the bounding box)
+      if (!regionBox || regionBox.width < 2 || regionBox.height < 2) {
+        console.warn("Skipping too-small region", {
+          type: structure.type,
+          topLeft: regionBox?.topLeft,
+          width: regionBox?.width,
+          height: regionBox?.height
+        })
+        continue
+      }
       const gen = this.generators[structure.type](region)
       
       if (!gen) {
