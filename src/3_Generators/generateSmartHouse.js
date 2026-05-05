@@ -233,7 +233,80 @@ function generateLShapeHouse(rectA, rectB) {
   const maxX = Math.max(rectA.maxX, rectB.maxX);
   const maxY = Math.max(rectA.maxY, rectB.maxY);
 
-  const mergedWidth = maxX - minX + 1;
+  const mergedWidth = maxX - minX + 1;function computeLDecompositionRects(snappedPoly) {
+  const v = snappedPoly.vertices;
+  const concave = findConcaveVertices(snappedPoly);
+  const box = boundingBoxVertices(v);
+  const targetArea = Math.abs(signedArea(v));
+
+  function rectArea(r) {
+    return (r.maxX - r.minX + 1) * (r.maxY - r.minY + 1);
+  }
+
+  function intersectionArea(a, b) {
+    const minX = Math.max(a.minX, b.minX);
+    const maxX = Math.min(a.maxX, b.maxX);
+    const minY = Math.max(a.minY, b.minY);
+    const maxY = Math.min(a.maxY, b.maxY);
+    if (maxX < minX || maxY < minY) return 0;
+    return (maxX - minX + 1) * (maxY - minY + 1);
+  }
+
+  function dimsOK(r) {
+    return (r.maxX - r.minX + 1) >= 3 && (r.maxY - r.minY + 1) >= 3;
+  }
+
+  const candidates = [];
+
+  for (let i = 0; i < v.length; i++) {
+    if (!concave[i]) continue;
+
+    const C = v[i];
+
+    const options = [
+      // missing upper-right: left full + bottom full
+      [
+        { minX: box.minX, maxX: C.x, minY: box.minY, maxY: box.maxY },
+        { minX: box.minX, maxX: box.maxX, minY: C.y, maxY: box.maxY }
+      ],
+
+      // missing upper-left: right full + bottom full
+      [
+        { minX: C.x, maxX: box.maxX, minY: box.minY, maxY: box.maxY },
+        { minX: box.minX, maxX: box.maxX, minY: C.y, maxY: box.maxY }
+      ],
+
+      // missing lower-right: left full + top full
+      [
+        { minX: box.minX, maxX: C.x, minY: box.minY, maxY: box.maxY },
+        { minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: C.y }
+      ],
+
+      // missing lower-left: right full + top full
+      [
+        { minX: C.x, maxX: box.maxX, minY: box.minY, maxY: box.maxY },
+        { minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: C.y }
+      ]
+    ];
+
+    for (const rects of options) {
+      const [a, b] = rects;
+      if (!dimsOK(a) || !dimsOK(b)) continue;
+
+      const unionArea = rectArea(a) + rectArea(b) - intersectionArea(a, b);
+      const score = Math.abs(unionArea - targetArea);
+
+      candidates.push({ rects, score, C });
+    }
+  }
+
+  if (!candidates.length) return [];
+
+  candidates.sort((a, b) => a.score - b.score);
+  console.log("Chosen L candidate:", candidates[0]);
+
+  return candidates[0].rects;
+}
   const mergedHeight = maxY - minY + 1;
 
   const merged = Array.from({ length: mergedHeight }, () =>
@@ -294,44 +367,48 @@ export default function generateSmartHouse(region) {
   const snapped = snapPolygonAxisAligned(poly, 1);
     console.log("Snapped polygon:", JSON.stringify(snapped, null, 2));
 
-  const rects = computeLDecompositionRects(snapped);
-  console.log("L-decomposition rects:", JSON.stringify(rects, null, 2));
+ // Generate ONE house over full bounding box
+const fullHouse = generateHouse({
+  width: region.width,
+  height: region.height
+});
 
-  if (!rects || rects.length !== 2) {
-    console.log("No L decomposition → rectangular fallback");
-    return generateHouse(region);
+if (!fullHouse) {
+  console.log("Full house generation failed → fallback");
+  return generateHouse(region);
+}
+
+// Point-in-polygon test
+function pointInPoly(x, y, poly) {
+  let inside = false;
+  const v = poly.vertices;
+  for (let i = 0, j = v.length - 1; i < v.length; j = i++) {
+    const xi = v[i].x, yi = v[i].y;
+    const xj = v[j].x, yj = v[j].y;
+
+    const intersect =
+      ((yi > y) !== (yj > y)) &&
+      (x < (xj - xi) * (y - yi) / (yj - yi + 1e-9) + xi);
+
+    if (intersect) inside = !inside;
   }
+  return inside;
+}
 
-  const rectA = rects[0];
-  const rectB = rects[1];
+// Build masked result
+const result = Array.from({ length: region.height }, () =>
+  Array.from({ length: region.width }, () => 0)
+);
 
-  const widthA = rectA.maxX - rectA.minX + 1;
-  const heightA = rectA.maxY - rectA.minY + 1;
-  const widthB = rectB.maxX - rectB.minX + 1;
-  const heightB = rectB.maxY - rectB.minY + 1;
-
-  if (widthA < 3 || heightA < 3 || widthB < 3 || heightB < 3) {
-    console.log("L decomposition too thin → rectangular fallback", {
-      widthA, heightA, widthB, heightB
-    });
-    return generateHouse(region);
-  }
-
-    const lShape = generateLShapeHouse(rectA, rectB);
-  if (!lShape) {
-    console.log("L-shape generation failed → rectangular fallback");
-    return generateHouse(region);
-  }
-
-  const padded = Array.from({ length: region.height }, () =>
-    Array.from({ length: region.width }, () => 0)
-  );
-
-  for (let y = 0; y < lShape.length; y++) {
-    for (let x = 0; x < lShape[y].length; x++) {
-      padded[y][x] = lShape[y][x];
+for (let y = 0; y < region.height; y++) {
+  for (let x = 0; x < region.width; x++) {
+    if (pointInPoly(x + 0.5, y + 0.5, snapped)) {
+      result[y][x] = fullHouse[y][x];
     }
   }
+}
 
-  return padded;
+console.log("POLYGON MASK PATH");
+
+return result;
 }
